@@ -1,95 +1,79 @@
 # zupef
 
-zupef is a Python utility that inspects TOML files for datetime count issues and returns a precise exit code.
+zupef is a TypeScript utility that inspects calendar files for tz embed issues and returns a precise exit code.
 
-zupef - datetime count for TOML files, in Python
+zupef - tz embed for calendar files, in TypeScript
 
+## More docs
 
-## Documentation
+- [Usage](./USAGE.md)
+- [Design](./DESIGN.md)
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about datetime count
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/gomyx/zupef/releases) and [wiki](https://github.com/gomyx/zupef/wiki)
+## Motivation
+
+Background. Recurrence rules with time zones expand differently across DST changes. On top of that, UID collisions make clients merge unrelated events.
 
 ## Running it
 
 ```sh
-python -m zupef sample.toml
+npx zupef sample.ical
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--format ndjson", "sample.toml"])
-raise SystemExit(code)
+process.exitCode = run(["--write", "sample.ical"]);
 ```
 
 Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Motivation
+## What it catches
 
-It is easy to assume this is solved. It is not: a table cannot be defined twice, even with the same keys, while arrays of tables ([[x]]) and plain arrays look similar but behave differently.
+- Exceptions to a recurrence are stored as separate RECURRENCE-ID events.
+- VTIMEZONE blocks can disagree with the current IANA rules.
+- Lines longer than 75 octets must be folded.
+- All-day events use DATE values, not midnight date-times.
 
 ## Getting it
 
 ```sh
-pip install git+https://github.com/gomyx/zupef
+npm install github:gomyx/zupef
 ```
 
-Single file, standard library only. Works on Python 3.10 or newer.
-
-## What it catches
-
-- Local date-times carry no offset and are easy to misread as UTC.
-- Inline tables cannot span multiple lines in TOML 1.0.
-- Dotted keys and table headers can define the same table in conflicting ways.
-- Integers are 64-bit, so larger values must be strings.
+Single file, standard library only. Works on Node 20 or newer.
 
 ## Flags
 
 | Option | Effect |
 |---|---|
-| `--format ndjson` | one JSON object per finding |
 | `--silent` | suppress output; rely on the exit code |
 | `--fail-fast` | stop at the first finding |
-| `--limit N` | inspect at most N tables |
+| `--write` | save a repaired copy as <input>.fixed |
 
 ## Known gaps
 
-Only the common dialects are covered; exotic ones are reported as unknown.
-
-## Questions
-
-**How big can inputs be?**
-Inputs are processed table by table, so size is bounded by disk, not memory.
-
-**Will it modify my TOML files?**
-No. `--write` creates a separate file and leaves the original alone.
-
-**Does it work in pipelines?**
-That is the main use. Check the exit code, or parse the ndjson.
-
+Speed is secondary to correct, repeatable results.
 
 ## Helping out
 
 Patches with a fixture are easy to merge.
 
-## Notes on TOML files
+## Notes on calendar files
 
-A table cannot be defined twice, even with the same keys. Arrays of tables ([[x]]) and plain arrays look similar but behave differently. Local date-times carry no offset and are easy to misread as UTC. Inline tables cannot span multiple lines in TOML 1.0. Dotted keys and table headers can define the same table in conflicting ways. Integers are 64-bit, so larger values must be strings.
+Recurrence rules with time zones expand differently across DST changes. UID collisions make clients merge unrelated events. Exceptions to a recurrence are stored as separate RECURRENCE-ID events. VTIMEZONE blocks can disagree with the current IANA rules. Lines longer than 75 octets must be folded. All-day events use DATE values, not midnight date-times.
 
 ## Sample output
 
 ```
-zupef [repair] table #1: a table cannot be defined twice, even with the same keys
-zupef [note] table #2: arrays of tables ([[x]]) and plain arrays look similar but b
-zupef [note] table #3: local date-times carry no offset and are easy to misread as 
-zupef [pass] table #4: inline tables cannot span multiple lines in TOML 1.0
+zupef [note] event #1: recurrence rules with time zones expand differently across D
+zupef [repair] event #2: UID collisions make clients merge unrelated events
+zupef [repair] event #3: exceptions to a recurrence are stored as separate RECURRENCE
+zupef [note] event #4: VTIMEZONE blocks can disagree with the current IANA rules
+zupef [pass] event #5: lines longer than 75 octets must be folded
+zupef [note] event #6: all-day events use DATE values, not midnight date-times
+zupef [note] event #7: recurrence rules with time zones expand differently across D
 ```
 
 ## Tests
@@ -98,8 +82,8 @@ Each rule has a fixture under tests/ and an expected report; the runner diffs th
 
 ## Choices made
 
-Strict by default, with flags to loosen. Output is ordered and reproducible. Ambiguity is reported, never guessed.
+Strict by default, with flags to loosen. Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr.
 
 ## History
 
-- v0.1.0: initial tagged release.
+- main: work in progress.
